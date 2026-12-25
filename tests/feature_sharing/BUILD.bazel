@@ -5,6 +5,7 @@ _REQUIRES_RULE_EXTENSION = [] if bazel_features.rules.rule_extension_apis_availa
 
 feature_sharing_test(
     name = "clang_test",
-    replacements = "//toolchain/features/legacy:experimental_replace_legacy_action_config_features",
+    public_set = "//toolchain/features/legacy:experimental_replace_legacy_action_config_features",
+    replacements = "//toolchain/features/legacy:legacy_features_for_llvm_toolchains",
     target_compatible_with = _REQUIRES_RULE_EXTENSION,
 )

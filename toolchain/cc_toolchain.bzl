@@ -156,7 +156,7 @@ def cc_toolchain(
             "@llvm//toolchain/features:compiler_policy_features",
             "@llvm//toolchain/features/legacy:all_legacy_builtin_features",
             # Always last (contains user_compile_flags and user_link_flags who should apply last).
-            "@llvm//toolchain/features/legacy:experimental_replace_legacy_action_config_features",
+            "@llvm//toolchain/features/legacy:legacy_features_for_llvm_toolchains",
         ],
     )
 
@@ -205,7 +205,7 @@ def cc_toolchain(
             "@llvm//toolchain/features:parse_headers_wrapper",
             "@llvm//toolchain/features/legacy:all_legacy_builtin_features",
             # Always last (contains user_compile_flags and user_link_flags who should apply last).
-            "@llvm//toolchain/features/legacy:experimental_replace_legacy_action_config_features",
+            "@llvm//toolchain/features/legacy:legacy_features_for_llvm_toolchains",
         ],
     )
 
@@ -220,7 +220,7 @@ def cc_toolchain(
             "@llvm//toolchain/features:module_map_without_extern_module",
             "@llvm//toolchain/features:archive_param_file",
             # Always last (contains user_compile_flags and user_link_flags who should apply last).
-            "@llvm//toolchain/features/legacy:experimental_replace_legacy_action_config_features",
+            "@llvm//toolchain/features/legacy:legacy_features_for_llvm_toolchains",
         ],
     )
 

@@ -1,8 +1,9 @@
+load("@bazel_lib//:bzl_library.bzl", "bzl_library")
 load("@rules_cc//cc/toolchains:args.bzl", "cc_args")
 load("@rules_cc//cc/toolchains:feature.bzl", "cc_feature")
 load("@rules_cc//cc/toolchains:feature_set.bzl", "cc_feature_set")
 load("@rules_cc//cc/toolchains:nested_args.bzl", "cc_nested_args")
-load(":fixed_features.bzl", "legacy_feature_set")
+load(":fixed_features.bzl", "legacy_feature_sets")
 
 _CLANG_CL_FRONTEND_ACTIONS = [
     "@rules_cc//cc/toolchains/actions:c_compile",
@@ -238,9 +239,10 @@ cc_feature_set(
 # personality. This duplication makes every unsupported or target-inapplicable
 # clang-cl slot auditable without an early shared-list abstraction.
 # https://github.com/bazelbuild/rules_cc/blob/541eda5d72e9b5f18e6a24e8d14975afcd865717/cc/toolchains/args/BUILD#L6-L42
-legacy_feature_set(
-    name = "generic_legacy_replacements",
+legacy_feature_sets(
+    name = "experimental_replace_legacy_action_config_features",
     prefix = [
+        ":no_legacy_features",
         "@rules_cc//cc/toolchains/args/archiver_flags:feature",
         "@rules_cc//cc/toolchains/args/pic_flags:feature",
         "@rules_cc//cc/toolchains/args/libraries_to_link:feature",
@@ -279,6 +281,7 @@ legacy_feature_set(
         ":compiler_input_flags",
         "@rules_cc//cc/toolchains/args/compiler_output_flags:feature",
     ],
+    toolchain_set = "legacy_features_for_llvm_toolchains",
 )
 
 cc_feature_set(
@@ -315,15 +318,6 @@ cc_feature_set(
         "//toolchain/features/clang_cl:compiler_input",
         "//toolchain/features/clang_cl:compiler_output",
     ],
-)
-
-cc_feature_set(
-    name = "experimental_replace_legacy_action_config_features",
-    all_of = [
-        ":no_legacy_features",
-        ":generic_legacy_replacements",
-    ],
-    visibility = ["//visibility:public"],
 )
 
 cc_feature_set(
@@ -520,4 +514,15 @@ cc_feature_set(
         "@rules_cc//cc/toolchains/args/compile_flags:feature",
     ],
     visibility = ["//visibility:public"],
+)
+
+bzl_library(
+    name = "fixed_features",
+    srcs = ["fixed_features.bzl"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "@bazel_features//:features",
+        "@rules_cc//cc/toolchains:feature_set",
+        "@with_cfg.bzl//:with_cfg",
+    ],
 )

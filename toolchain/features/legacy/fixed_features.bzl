@@ -13,17 +13,23 @@ _shared_flags = (
         .build()[0]
 ) if bazel_features.rules.rule_extension_apis_available else None
 
-def legacy_feature_set(name, prefix, shared_flags):
-    """Combines the ordered flag templates for Clang.
+def legacy_feature_sets(name, toolchain_set, prefix, shared_flags):
+    """Declares the sets for custom and built-in toolchains.
 
     Args:
-      name: Feature set label.
+      name: Public set that downstream toolchains can combine with other features.
+      toolchain_set: Set used by LLVM's cc_toolchain constructor.
       prefix: Features to configure in the caller's configuration.
       shared_flags: Trailing features independent of runtime stage and linkage.
     """
+
+    # A custom toolchain may also enable an individual member. Both paths
+    # must reach the same configured feature for rules_cc to deduplicate it.
+    cc_feature_set(name = name, all_of = prefix + shared_flags, visibility = ["//visibility:public"])
+
     if _shared_flags:
-        group = name + "_shared_flags"
+        group = toolchain_set + "_shared_flags"
         _shared_flags(name = group, all_of = shared_flags)
         shared_flags = [":" + group]
 
-    cc_feature_set(name = name, all_of = prefix + shared_flags)
+    cc_feature_set(name = toolchain_set, all_of = prefix + shared_flags, visibility = ["//visibility:public"])

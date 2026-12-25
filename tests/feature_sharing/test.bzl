@@ -28,6 +28,10 @@ _collect = aspect(
 )
 
 def _test_impl(ctx):
+    for variant, public_set in ctx.split_attr.public_set.items():
+        if public_set[_FlagsInfo].targets != [ctx.split_attr.member[variant]]:
+            fail("The public set and its caller must agree on the configured feature for " + variant)
+
     variants = ctx.split_attr.replacements
     runtime = variants["runtime"][_FlagsInfo].targets
     program = variants["program"][_FlagsInfo].targets
@@ -43,6 +47,8 @@ feature_sharing_test = rule(
     implementation = _test_impl,
     analysis_test = True,
     attrs = {
+        "member": attr.label(default = _COMPILE_FLAGS, cfg = _variants),
+        "public_set": attr.label(mandatory = True, cfg = _variants, aspects = [_collect]),
         "replacements": attr.label(mandatory = True, cfg = _variants, aspects = [_collect]),
         "_allowlist_function_transition": attr.label(
             default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
