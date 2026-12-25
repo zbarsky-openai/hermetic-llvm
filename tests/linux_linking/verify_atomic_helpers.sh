@@ -3,19 +3,8 @@
 set -euo pipefail
 export LC_ALL=C
 
-readelf=$1
-archive=$2
-
-"$readelf" --wide --symbols "$archive" | awk '
-  /^File: / {
-    member = $0
-    sub(/^.*\(/, "", member)
-    sub(/(\.pic)?\.o\)$/, "", member)
-  }
-  member ~ /^lse_/ && $4 == "FUNC" && $5 == "GLOBAL" && $7 != "UND" {
-    print member, $8
-  }
-' > "$TEST_TMPDIR/actual"
+readelf=$(rlocation "$1")
+archive=$(rlocation "$2")
 
 orders=(relax acq rel acq_rel sync)
 for op in cas swp ldadd ldclr ldeor ldset; do
@@ -24,10 +13,26 @@ for op in cas swp ldadd ldclr ldeor ldset; do
       continue
     fi
     for i in "${!orders[@]}"; do
-      printf 'lse_%s_%d_%d __aarch64_%s%d_%s\n' \
+      printf 'lse_%s_%d_%d __aarch64_%s%d_%s FUNC GLOBAL\n' \
         "$op" "$size" "$((i + 1))" "$op" "$size" "${orders[i]}"
     done
   done
 done > "$TEST_TMPDIR/expected"
+
+"$readelf" --wide --symbols "$archive" | awk '
+  NR == FNR {
+    expected[$2] = 1
+    next
+  }
+  /^File: / {
+    member = $0
+    sub(/^.*\(/, "", member)
+    sub(/(\.pic)?\.o\)$/, "", member)
+  }
+  $1 !~ /^[[:digit:]]+:$/ || $7 == "UND" || $5 == "LOCAL" { next }
+  member ~ /^lse_/ || $8 in expected {
+    print member, $8, $4, $5
+  }
+' "$TEST_TMPDIR/expected" - > "$TEST_TMPDIR/actual"
 
 diff -u "$TEST_TMPDIR/expected" "$TEST_TMPDIR/actual"

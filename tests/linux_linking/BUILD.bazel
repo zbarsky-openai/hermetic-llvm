@@ -131,11 +131,12 @@ exec_test(
     name = "aarch64_atomic_helpers_test",
     srcs = ["verify_atomic_helpers.sh"],
     args = [
-        "$(rootpath :llvm-readelf)",
-        "$(rootpath :aarch64_builtins)",
+        "$(rlocationpath :llvm-readelf)",
+        "$(rlocationpath :aarch64_builtins)",
     ],
     data = [":aarch64_builtins"],
     tools = [":llvm-readelf"],
+    use_bash_launcher = True,
 )
 
 exec_test(

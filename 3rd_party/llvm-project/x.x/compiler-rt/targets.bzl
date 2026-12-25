@@ -21,11 +21,12 @@ def atomic_helper_cc_library(name, pat, size, model):
     )
     return name
 
-def _atomic_library(name, srcs, local_defines = []):
+def _atomic_library(name, srcs, local_defines = [], additional_compiler_inputs = []):
     cc_library(
         name = name,
         srcs = srcs,
         local_defines = local_defines,
+        additional_compiler_inputs = additional_compiler_inputs,
         copts = select({
             # The clang-cl hermetic compilation policy already supplies both
             # options with its required /clang: spelling.
@@ -47,25 +48,16 @@ def _atomic_library(name, srcs, local_defines = []):
         includes = ["lib/builtins"],
     )
 
-_ASSEMBLY_HEADER = '#include "assembly.h"'
-
 def _atomic_source(ctx, op, size, model):
     filename = "lse_{}_{}_{}.S".format(op, size, model)
     out = ctx.actions.declare_file(ctx.label.name + "/" + filename)
 
-    # Emit the full source so DWARF line numbers refer to the generated file.
-    ctx.actions.expand_template(
-        template = ctx.file.src,
-        output = out,
-        substitutions = {
-            _ASSEMBLY_HEADER: "\n".join([
-                "#define L_{} 1".format(op),
-                "#define SIZE {}".format(size),
-                "#define MODEL {}".format(model),
-                _ASSEMBLY_HEADER,
-            ]),
-        },
-    )
+    ctx.actions.write(out, """\
+#define L_{} 1
+#define SIZE {}
+#define MODEL {}
+#include "aarch64/lse.S"
+""".format(op, size, model))
     return out
 
 def _atomic_sources_impl(ctx):
@@ -80,13 +72,14 @@ def _atomic_sources_impl(ctx):
     # Keep the builtins archive's existing member order.
     return [DefaultInfo(files = depset(sources[::-1]))]
 
-_atomic_sources = rule(
-    implementation = _atomic_sources_impl,
-    attrs = {"src": attr.label(mandatory = True, allow_single_file = True)},
-)
+_atomic_sources = rule(implementation = _atomic_sources_impl)
 
 def aarch64_atomic_helpers(name):
     """Compile all outlined atomics together while keeping separate archive members."""
     sources = name + "_sources"
-    _atomic_sources(name = sources, src = "lib/builtins/aarch64/lse.S")
-    _atomic_library(name = name, srcs = [":" + sources])
+    _atomic_sources(name = sources)
+    _atomic_library(
+        name = name,
+        srcs = [":" + sources],
+        additional_compiler_inputs = ["lib/builtins/aarch64/lse.S"],
+    )
