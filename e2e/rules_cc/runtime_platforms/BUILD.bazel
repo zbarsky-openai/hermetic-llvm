@@ -35,6 +35,7 @@ consumer(
         "//conditions:default": "",
     }),
     runtime = "@llvm//runtimes/compiler-rt:clang_rt.builtins.static",
+    startup = "@llvm//runtimes:crti_object",
     tags = ["manual"],
 )
 
@@ -42,4 +43,5 @@ sharing_test(
     name = "sharing_test",
     size = "small",
     consumer = ":consumer",
+    tags = ["analysis"],
 )

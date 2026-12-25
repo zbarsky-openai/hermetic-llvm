@@ -15,6 +15,9 @@ def _runtime_platform(settings):
         return platforms
     return [_RUNTIME_PLATFORMS.get(platforms[0], platforms[0])]
 
+# Leave the transition inputs and outputs unchanged unless the root opts in.
+runtime_platform = _runtime_platform if _RUNTIME_PLATFORMS else None
+
 def configure_builder_for_runtimes(builder, runtime_stage, linkmode = "static", inherit_sanitizers = []):
     # The problem is that compiler-rt and start libs can only be compiled with
     # a specific set of flags and compilation mode. It is not safe to let the user
@@ -69,6 +72,6 @@ def configure_builder_for_runtimes(builder, runtime_stage, linkmode = "static", 
 
     # Only LLVM's private with_cfg archive supplies set_computed. A caller
     # passing its own builder keeps that builder's platform policy.
-    if _RUNTIME_PLATFORMS and hasattr(builder, "set_computed"):
-        builder.set_computed("platforms", _runtime_platform, inputs = ["extra_toolchains"])
+    if runtime_platform and hasattr(builder, "set_computed"):
+        builder.set_computed("platforms", runtime_platform, inputs = ["extra_toolchains"])
     return builder

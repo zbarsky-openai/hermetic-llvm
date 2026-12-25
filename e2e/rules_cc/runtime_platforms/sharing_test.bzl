@@ -1,13 +1,18 @@
 """Check which configured runtime artifacts reach a consumer on each platform."""
 
-load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-
-_Consumer = provider(fields = ["archive", "color"])
+_ConsumerInfo = provider(
+    doc = "The runtime inputs and platform color seen by a configured consumer.",
+    fields = ["color", "files"],
+)
 
 def _consumer_impl(ctx):
+    files = {
+        "builtins archive": ctx.file.runtime,
+        "startup object": ctx.file.startup,
+    }
     return [
-        DefaultInfo(files = depset([ctx.file.runtime])),
-        _Consumer(archive = ctx.file.runtime, color = ctx.attr.color),
+        DefaultInfo(files = depset(files.values())),
+        _ConsumerInfo(files = files, color = ctx.attr.color),
     ]
 
 consumer = rule(
@@ -15,6 +20,7 @@ consumer = rule(
     attrs = {
         "color": attr.string(),
         "runtime": attr.label(mandatory = True, allow_single_file = True),
+        "startup": attr.label(mandatory = True, allow_single_file = True),
     },
 )
 
@@ -46,25 +52,42 @@ _split = transition(
     outputs = [_PLATFORMS, _TOOLS, _MODE, _COPT],
 )
 
+def _check_pair(files, left, right, shared):
+    for kind, a in files[left].items():
+        b = files[right][kind]
+        if (a == b) != shared:
+            fail("{} and {} should use {} {}: {} and {}".format(
+                left,
+                right,
+                "the same" if shared else "a different",
+                kind,
+                a.path,
+                b.path,
+            ))
+
 def _sharing_test_impl(ctx):
-    env = unittest.begin(ctx)
-    archives = {}
+    # Windows CI builds analysis tests without running them. Check the files
+    # here so a regression also fails that build.
+    files = {}
     for case, target in ctx.split_attr.consumer.items():
-        archives[case] = target[_Consumer].archive
-        if case in ["red", "blue", "green"]:
-            asserts.equals(env, case, target[_Consumer].color, "consumer select() on " + case)
+        info = target[_ConsumerInfo]
+        files[case] = info.files
+        if case in ["red", "blue", "green"] and info.color != case:
+            fail("Expected consumer color %r, got %r" % (case, info.color))
 
-    for color in ["red", "blue"]:
-        asserts.equals(env, archives["base"], archives[color], color + " must use the base runtime")
-    asserts.true(env, archives["base"] != archives["green"], "unmapped platform must keep its own runtime")
+    _check_pair(files, "base", "red", shared = True)
+    _check_pair(files, "base", "blue", shared = True)
+    _check_pair(files, "base_dbg", "red_dbg", shared = True)
+    _check_pair(files, "base", "green", shared = False)
+    _check_pair(files, "red", "red_dbg", shared = False)
+    _check_pair(files, "base_override", "red_override", shared = False)
 
-    asserts.equals(env, archives["base_dbg"], archives["red_dbg"])
-    asserts.true(env, archives["red_dbg"] != archives["red"], "runtime must keep the caller's compilation mode")
-    asserts.true(env, archives["red_override"] != archives["base_override"], "extra toolchains must retain the original platform")
-    return unittest.end(env)
+    return [AnalysisTestResultInfo(success = True, message = "Runtime sharing checks passed.")]
 
-sharing_test = unittest.make(
-    _sharing_test_impl,
+sharing_test = rule(
+    implementation = _sharing_test_impl,
+    analysis_test = True,
+    test = True,
     attrs = {
         "consumer": attr.label(cfg = _split),
         "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),

@@ -163,6 +163,12 @@ runtime rules, toolchain resolution and `select()` use the declared runtime
 platform. Only group devices whose CPU features, ABI, platform flags and
 runtime dependencies allow them to use the same runtime objects.
 
+Mapping two devices to the same runtime platform does not clear their
+build flags. For example, if one board sets `--define=APP_BOARD=red`, Bazel
+can still build a separate runtime even if only application code reads
+that flag. If a common value is appropriate for the runtime, set it on
+the runtime platform so both boards can share the same configuration.
+
 Unlisted platforms and builds with `--extra_toolchains`
 keep their original runtime platform. Only the root module's declarations
 take effect. Each target can appear once, and a runtime platform cannot

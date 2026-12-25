@@ -2,10 +2,16 @@ load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE", "find_cc_toolchain", "use_cc_toolchain")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load(":fdo.bzl", "FDO_RESETS")
+load(":with_cfg_runtimes_common.bzl", "runtime_platform")
+
+_PLATFORMS = "//command_line_option:platforms"
+
+def _platform_override(settings):
+    return {_PLATFORMS: runtime_platform(settings)} if runtime_platform else {}
 
 #TODO(cerisier): use a single shared transition
 bootstrap_transition = transition(
-    implementation = lambda settings, attr: FDO_RESETS | {
+    implementation = lambda settings, attr: FDO_RESETS | _platform_override(settings) | {
         # we are compiling runtimes without any kind of other dependencies
         "//toolchain:runtime_stage": "stage0",
         # Stage0 objects (crtbegin/crtend) are linked into every binary and
@@ -49,8 +55,8 @@ bootstrap_transition = transition(
         "//config:host_xray": False,
         "//config:host_fuzzer": False,
     },
-    inputs = [],
-    outputs = FDO_RESETS.keys() + [
+    inputs = [_PLATFORMS, "//command_line_option:extra_toolchains"] if runtime_platform else [],
+    outputs = FDO_RESETS.keys() + ([_PLATFORMS] if runtime_platform else []) + [
         "//toolchain:runtime_stage",
         "//command_line_option:copt",
         "//command_line_option:cxxopt",

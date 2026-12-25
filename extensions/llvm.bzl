@@ -311,6 +311,12 @@ def _get_llvm_targets(mctx):
                 targets[target] = None
     return targets.keys()
 
+def _canonical_label(label):
+    # str(label) can omit the root repo prefix. Both sides of the map must
+    # still resolve to the same labels when loaded from LLVM's repository.
+    # buildifier: disable=canonical-repository
+    return "@@{}//{}:{}".format(label.repo_name, label.package, label.name)
+
 def _get_runtime_platforms(mctx):
     platforms = {}
     for module in mctx.modules:
@@ -327,9 +333,7 @@ def _get_runtime_platforms(mctx):
         if runtime in platforms:
             fail("Runtime platform {} for {} is itself mapped".format(runtime, target))
 
-    # str(Label) preserves the root module's repository mapping when the
-    # generated .bzl file is loaded from a different repository.
-    return {str(target): str(runtime) for target, runtime in platforms.items()}
+    return {_canonical_label(target): _canonical_label(runtime) for target, runtime in platforms.items()}
 
 def _llvm_impl(mctx):
     llvm_version = _get_llvm_version(mctx)
